@@ -7,7 +7,7 @@ go 1.25
 require (
 	github.com/bogem/id3v2/v2 v2.1.4
 	github.com/extism/go-pdk v1.1.3
-	github.com/navidrome/navidrome/plugins/pdk/go v0.0.0-20260707115439-6c95a66ad6e4
+	github.com/navidrome/navidrome/plugins/pdk/go v0.0.0-20261205030146-a1474d17ee2f
 	github.com/stretchr/testify v1.12.1
 )
 
