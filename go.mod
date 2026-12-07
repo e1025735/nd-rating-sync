@@ -2,7 +2,7 @@ module github.com/e1025735/nd-rating-sync
 
 // TinyGo supports a range of Go versions; when raising this, check that the
 // TinyGo release used by the release workflow supports it.
-go 1.25
+go 1.27
 
 require (
 	github.com/bogem/id3v2/v2 v2.1.4
