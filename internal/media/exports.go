@@ -10,7 +10,7 @@ import (
 // region out of the file, parse reads the rating from what extract returned.
 type format struct {
 	extract func(f *os.File) ([]byte, error)
-	parse   func(data []byte, path string, tagOrder []string) (int, bool, error)
+	parse   func(data []byte, path string, tagOrder []string, halfRatingAction ...string) (int, bool, error)
 }
 
 // formats maps every supported extension (lower-case, no dot) to its reader.
@@ -74,10 +74,10 @@ func ExtractMetadata(ext string, f *os.File) ([]byte, error) {
 // using tagOrder for priority. found=false with a nil error means the file
 // carries no recognised rating; an error means the tag is corrupt or
 // unsupported and the file must be treated as unreadable, never as untagged.
-func ParseRating(ext string, data []byte, path string, tagOrder []string) (stars int, found bool, err error) {
+func ParseRating(ext string, data []byte, path string, tagOrder []string, halfRatingAction ...string) (stars int, found bool, err error) {
 	fm, ok := formats[ext]
 	if !ok {
 		return 0, false, fmt.Errorf("unsupported extension %q", ext)
 	}
-	return fm.parse(data, path, tagOrder)
+	return fm.parse(data, path, tagOrder, halfRatingAction...)
 }

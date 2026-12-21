@@ -4,6 +4,7 @@ package scanner
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -325,4 +326,39 @@ func TestProcessSong_HalfStarIsNeverCleared(t *testing.T) {
 	assert.Equal(t, 1, tally.skippedNotWholeStar)
 	assert.Zero(t, tally.cleared)
 	host.SubsonicAPIMock.AssertNotCalled(t, "Call", mock.Anything)
+}
+
+func TestProcessSong_HalfStarRoundUpAndDown(t *testing.T) {
+	dir := t.TempDir()
+	path := writeFMPSFileAt(t, dir, "song.mp3", "0.7")
+	file := songFile{path: path, found: true}
+
+	for _, tc := range []struct {
+		action string
+		stars  int
+	}{
+		{"round_down", 3},
+		{"round_up", 4},
+	} {
+		t.Run(tc.action, func(t *testing.T) {
+			resetSubsonicMock(t)
+			host.SubsonicAPIMock.On("Call", mock.MatchedBy(func(uri string) bool {
+				return uri == "setRating?id=song-half&rating="+fmt.Sprint(tc.stars)+"&u=alice"
+			})).Return(`{"subsonic-response":{"status":"ok"}}`, nil)
+
+			tally := &syncTally{}
+			processSong(
+				UserConfig{Username: "alice", HalfRatingAction: tc.action, RatingTagOrder: []string{"FMPS"}},
+				PluginConfig{},
+				subsonicSong{ID: "song-half", Title: "Three and a half", Suffix: "mp3", UserRating: 5},
+				time.Time{},
+				file,
+				false,
+				tally,
+			)
+
+			assert.Equal(t, 1, tally.rated)
+			host.SubsonicAPIMock.AssertExpectations(t)
+		})
+	}
 }

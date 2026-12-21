@@ -26,6 +26,7 @@ name), Library display name (only for you), and a list of users.
 | Skip already-rated songs | Inherit from admin default / Yes / No |
 | Clear rating if no tag found | Inherit from admin default / Yes / No |
 | Rating tag priority order | an ordered list of `WMP`, `iTunes`, `MediaMonkey`, `foobar2000`, `MusicBee`, `FMPS` |
+| Half-star action | `skip` (default), `round_up`, or `round_down`; a per-user value may inherit the admin default |
 
 "Inherit" takes the top-level default; when that is "No admin default", the
 plugin uses **Yes** for skipping and **No** for clearing.
@@ -53,7 +54,7 @@ changes how a file without a rating is counted:
 | rated | Navidrome gets the file's rating | `rated` |
 | no rating, Clear = Yes | nothing to do: the file's 0 stars equal Navidrome's 0 | `skipped_same_rating` |
 | no rating, Clear = No | nothing to do: the missing rating is not used | `skipped_no_tag` |
-| half star | left unrated | `skipped_not_whole_star` |
+| half star | skip, round up, or round down according to `half_rating_action` | `skipped_not_whole_star` for skip; normal rating tally for rounding |
 | unreadable | left unrated, with a warning | `skipped_unreadable` |
 
 ### Song that already has a rating in Navidrome
@@ -63,7 +64,7 @@ changes how a file without a rating is counted:
 | rated, same stars | kept (file not read) | kept | kept |
 | rated, other stars | kept (file not read) | **file's rating** | **file's rating** |
 | no rating | kept (file not read) | kept | **set to 0** |
-| half star | kept (file not read) | kept | kept |
+| half star | kept (file not read) | kept, or rounded according to `half_rating_action` | kept, or rounded according to `half_rating_action` |
 | unreadable | kept (file not read) | kept, with a warning | kept, with a warning |
 
 Counted as: Skip = Yes → `skipped_already_rated`. Otherwise "kept" for the
@@ -77,7 +78,7 @@ Things to keep in mind:
 - **Clear = Yes only matters together with Skip = No.** With Skip = Yes, songs
   rated in Navidrome are skipped before their file is read, so nothing is ever
   cleared. The plugin warns about this combination in the log.
-- **A half star or an unreadable file never changes a rating.** Only a file
+- **A skipped half star or unreadable file never changes a rating.** Only a file
   the plugin read completely and that holds no rating counts as 0 stars.
 - **Incremental sync decides which files are read at all.** After the first
   sync, a file is read again only when it changed since the last sync, when
@@ -99,7 +100,8 @@ rating:
 | MusicBee POPM ★★★★, WMP POPM ★★ | `MusicBee`, `WMP` | ★★★★ |
 | MusicBee POPM ★★★★, WMP POPM ★★ | `WMP`, `MusicBee` | ★★ |
 | MusicBee POPM 3½ stars, `FMPS_Rating` 0.8 | `MusicBee`, `FMPS` | ★★★★ (the half star is passed over) |
-| MusicBee POPM 3½ stars only | `MusicBee`, `FMPS` | half star: the Navidrome rating is kept |
+| MusicBee POPM 3½ stars only, skip | `MusicBee`, `FMPS` | half star: the Navidrome rating is kept |
+| MusicBee POPM 3½ stars only, round up | `MusicBee`, `FMPS` | 4 stars |
 | `FMPS_Rating` 0.8 only | `MusicBee` | no rating (FMPS is not in the list) |
 
 Which tag each source reads in each file format is listed in
@@ -209,8 +211,9 @@ How to read it:
 - `would_clear` is above 0 only with Skip = No and Clear = Yes. If it is
   higher than you expect, check the tag order: a rating from a player that is
   not in the list counts as no rating.
-- `skipped_not_whole_star` are half stars or out-of-range values; their
-  Navidrome rating is kept.
+- `skipped_not_whole_star` are skipped half stars or out-of-range values;
+  their Navidrome rating is kept. Rounded half stars use the normal rating
+  tally.
 - `skipped_unreadable` comes with a warning per file that says why. Such a
   file is never changed.
 - `skipped_already_rated` is everything Skip = Yes protected.

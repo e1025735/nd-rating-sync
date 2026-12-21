@@ -21,6 +21,7 @@ type jsonUserConfig struct {
 	Username              string   `json:"username"`
 	SkipAlreadyRated      string   `json:"skip_already_rated"`
 	ClearRatingIfUntagged string   `json:"clear_rating_if_untagged"`
+	HalfRatingAction      string   `json:"half_rating_action"`
 	RatingTagOrder        []string `json:"ratingTagOrder"`
 }
 
@@ -56,6 +57,29 @@ func resolveTristate(user, admin *bool, fallback bool) bool {
 	return fallback
 }
 
+func parseHalfRatingAction(v string) (string, bool) {
+	switch v {
+	case "skip", "round_up", "round_down":
+		return v, true
+	default:
+		return "", false
+	}
+}
+
+func resolveHalfRatingAction(user, admin string) string {
+	switch user {
+	case "", "inherit":
+	case "skip", "round_up", "round_down":
+		return user
+	default:
+		logging.Warn(fmt.Sprintf("nd-rating-sync: invalid user half_rating_action=%q – using admin default", user))
+	}
+	if action, ok := parseHalfRatingAction(admin); ok {
+		return action
+	}
+	return "skip"
+}
+
 // configGetter abstracts how a single config key is fetched. Production passes
 // the real PDK getConfig; tests pass a closure over a local map.
 type configGetter func(key string) (string, bool)
@@ -66,8 +90,9 @@ func loadConfig() pluginConfig { return loadConfigFrom(getConfig) }
 
 func loadConfigFrom(get configGetter) pluginConfig {
 	cfg := pluginConfig{
-		SyncSchedule:    "0 * * * *",
-		IncrementalSync: true,
+		SyncSchedule:            "0 * * * *",
+		IncrementalSync:         true,
+		DefaultHalfRatingAction: "skip",
 	}
 
 	if v, ok := get("sync_schedule"); ok {
@@ -98,6 +123,14 @@ func loadConfigFrom(get configGetter) pluginConfig {
 	if v, ok := get("default_clear_rating_if_untagged"); ok {
 		cfg.DefaultClearRatingIfUntagged = parseTristateConfig(v)
 	}
+	v, ok := get("default_half_rating_action")
+	if ok {
+		if action, valid := parseHalfRatingAction(v); valid {
+			cfg.DefaultHalfRatingAction = action
+		} else if v != "" {
+			logging.Warn(fmt.Sprintf("nd-rating-sync: invalid half_rating_action=%q – keeping default %q", v, cfg.DefaultHalfRatingAction))
+		}
+	}
 	if v, ok := get("libraries"); ok && v != "" {
 		var rawLibs []jsonLibraryConfig
 		if err := json.Unmarshal([]byte(v), &rawLibs); err != nil {
@@ -112,6 +145,7 @@ func loadConfigFrom(get configGetter) pluginConfig {
 						Username:              ru.Username,
 						SkipAlreadyRated:      resolveTristate(parseTristateConfig(ru.SkipAlreadyRated), cfg.DefaultSkipAlreadyRated, true),
 						ClearRatingIfUntagged: resolveTristate(parseTristateConfig(ru.ClearRatingIfUntagged), cfg.DefaultClearRatingIfUntagged, false),
+						HalfRatingAction:      resolveHalfRatingAction(ru.HalfRatingAction, cfg.DefaultHalfRatingAction),
 						RatingTagOrder:        ru.RatingTagOrder,
 					}
 					if len(uc.RatingTagOrder) == 0 {

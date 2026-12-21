@@ -140,3 +140,60 @@ func TestPickRating_NotWholeStar(t *testing.T) {
 	assert.True(t, ok)
 	assert.Equal(t, 2, stars)
 }
+
+func TestPickRating_RoundActionLaterWholeStarWins(t *testing.T) {
+	found := map[string]int{"WMP": 4}
+	half := map[string]int{"MusicBee": 7}
+	stars, ok, err := pickRatingWithAction(
+		[]string{"MusicBee", "WMP"},
+		found,
+		nil,
+		nil,
+		half,
+		"round_up",
+	)
+	require.NoError(t, err)
+	assert.True(t, ok)
+	assert.Equal(t, 4, stars)
+}
+
+func TestHalfStar_RoundUpAndDown(t *testing.T) {
+	cases := []struct {
+		name   string
+		parse  func(action string) (int, bool, error)
+		action string
+		stars  int
+	}{
+		{"FMPS round down", func(action string) (int, bool, error) {
+			return ratingFromID3v2(realID3v2(t, "0.7"), "", []string{"FMPS"}, action)
+		}, "round_down", 3},
+		{"FMPS round up", func(action string) (int, bool, error) {
+			return ratingFromID3v2(realID3v2(t, "0.7"), "", []string{"FMPS"}, action)
+		}, "round_up", 4},
+		{"MusicBee POPM round down", func(action string) (int, bool, error) {
+			return ratingFromID3v2(makeTagWithPOPM(t, "MusicBee", 186), "", []string{"MusicBee"}, action)
+		}, "round_down", 3},
+		{"MusicBee POPM round up", func(action string) (int, bool, error) {
+			return ratingFromID3v2(makeTagWithPOPM(t, "MusicBee", 186), "", []string{"MusicBee"}, action)
+		}, "round_up", 4},
+		{"Vorbis percent round down", func(action string) (int, bool, error) {
+			return ratingFromFLAC(makeFLAC(t, "RATING=70"), "", []string{"MusicBee"}, action)
+		}, "round_down", 3},
+		{"Vorbis percent round up", func(action string) (int, bool, error) {
+			return ratingFromFLAC(makeFLAC(t, "RATING=70"), "", []string{"MusicBee"}, action)
+		}, "round_up", 4},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stars, found, err := tc.parse(tc.action)
+			require.NoError(t, err)
+			assert.True(t, found)
+			assert.Equal(t, tc.stars, stars)
+		})
+	}
+
+	stars, found, err := ratingFromID3v2(makeTagWithPOPM(t, "MusicBee", 13), "", []string{"MusicBee"}, "round_down")
+	require.NoError(t, err)
+	assert.True(t, found)
+	assert.Zero(t, stars)
+}

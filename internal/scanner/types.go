@@ -15,6 +15,7 @@ type UserConfig struct {
 	Username              string
 	SkipAlreadyRated      bool
 	ClearRatingIfUntagged bool
+	HalfRatingAction      string
 	RatingTagOrder        []string
 }
 
@@ -30,6 +31,7 @@ type PluginConfig struct {
 	DryRun                       bool
 	DefaultSkipAlreadyRated      *bool
 	DefaultClearRatingIfUntagged *bool
+	DefaultHalfRatingAction      string
 	Libraries                    []LibraryConfig
 }
 
@@ -272,7 +274,8 @@ func pairFingerprint(u UserConfig) string {
 		Order []string `json:"order"`
 		Skip  bool     `json:"skip"`
 		Clear bool     `json:"clear"`
-	}{u.RatingTagOrder, u.SkipAlreadyRated, u.ClearRatingIfUntagged})
+		Half  string   `json:"half"`
+	}{u.RatingTagOrder, u.SkipAlreadyRated, u.ClearRatingIfUntagged, u.HalfRatingAction})
 	if err != nil {
 		return ""
 	}

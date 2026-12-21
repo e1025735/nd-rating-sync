@@ -66,7 +66,7 @@ Incremental sync skips the per-*file* work, but a naive sweep still pages the en
 | `MediaMonkey` | POPM ("no@email"), else TXXX `FMPS_Rating` | `RATING` (0–100), else `FMPS_RATING` | `rate` freeform, else `FMPS_Rating` freeform | `FMPS_Rating` Unicode string | POPM: 1/64/128/196/255 → 1–5 stars; `RATING`/`rate`: 20–100 in steps of 20; FMPS: 0.2/0.4/…/1.0. Half stars are unrated |
 | `foobar2000` | TXXX `RATING`, else POPM ("windows media player", which foobar2000 writes to MP3) | `RATING` | `RATING` freeform (uppercase) | — | Integer 1–5 (0 / empty = no rating; out of range = left alone); the POPM fallback uses the `WMP` scale |
 | `MusicBee` | POPM ("musicbee") | `RATING` | `RATE` freeform | `WM/SharedUserRating` DWORD | MusicBee-style `0/20/40/60/80/100` values → 1–5 stars (half-star values are left alone, since Navidrome has no half stars); WMA uses the same 0–99 scale as `WMP` |
-| `FMPS` | TXXX `FMPS_Rating` | `FMPS_RATING` | `FMPS_Rating` freeform | `FMPS_Rating` Unicode string | freedesktop FMPS (Strawberry, Clementine, Amarok, …): 0.2/0.4/…/1.0 → 1–5 stars; half stars are left alone |
+| `FMPS` | TXXX `FMPS_Rating` | `FMPS_RATING` | `FMPS_Rating` freeform | `FMPS_Rating` Unicode string | freedesktop FMPS (Strawberry, Clementine, Amarok, …): 0.2/0.4/…/1.0 → 1–5 stars; 0.1/0.3/0.5/0.7/0.9 follows the configured half-rating action |
 
 ---
 
@@ -99,7 +99,7 @@ disk. So the plugin never opens it.
 
 - **Tag priority order** — `ratingTagOrder` list; first tag *found in the file* wins
 - **Skip already-rated** — songs with an existing Navidrome rating are left untouched (default on; can be disabled to allow overwrites)
-- **Clear rating if untagged** — a file read to a clean end without a rating (or with a rating of 0) is rated 0 stars; when enabled, its song's Navidrome rating is set to 0 too. Requires `skip_already_rated=false` to also affect previously-rated songs. A file rated with a half star or an out-of-range value is rated, so it is left alone and counted under `skipped_not_whole_star`. Files the plugin cannot read (I/O error, permission denied, unsupported extension, unparseable container) are **never** cleared — they're counted under `skipped_unreadable` so a transient read failure cannot wipe a user's rating.
+- **Clear rating if untagged** — a file read to a clean end without a rating (or with a rating of 0) is rated 0 stars; when enabled, its song's Navidrome rating is set to 0 too. Requires `skip_already_rated=false` to also affect previously-rated songs. A skipped half star or out-of-range value is rated and left alone; it is counted under `skipped_not_whole_star`. Round-up and round-down actions write a whole-star rating instead. Files the plugin cannot read (I/O error, permission denied, unsupported extension, unparseable container) are **never** cleared — they're counted under `skipped_unreadable` so a transient read failure cannot wipe a user's rating.
 
 ---
 

@@ -87,7 +87,7 @@ var errMalformedASF = errors.New("ASF header object is malformed")
 // header, child object or descriptor whose size does not fit is an error, so
 // the file is unreadable rather than untagged. Sizes are compared as uint64
 // before narrowing, so a high-bit-set size cannot wrap on 32-bit wasip1.
-func ratingFromWMA(data []byte, path string, tagOrder []string) (int, bool, error) {
+func ratingFromWMA(data []byte, path string, tagOrder []string, actions ...string) (int, bool, error) {
 	if len(data) == 0 {
 		return 0, false, nil
 	}
@@ -110,7 +110,7 @@ func ratingFromWMA(data []byte, path string, tagOrder []string) (int, bool, erro
 		}
 		end := pos + int(objSize)
 		if bytes.Equal(guid, asfExtContentDescObjectGUID) {
-			return parseASFExtContentDesc(data[pos+asfObjectHeaderSize:end], path, tagOrder)
+			return parseASFExtContentDesc(data[pos+asfObjectHeaderSize:end], path, tagOrder, actions...)
 		}
 		pos = end
 	}
@@ -127,7 +127,7 @@ func ratingFromWMA(data []byte, path string, tagOrder []string) (int, bool, erro
 // A descriptor that runs past the object is an error. A rating descriptor
 // whose value cannot be read marks its sources invalid, so the file is
 // unreadable rather than untagged.
-func parseASFExtContentDesc(body []byte, path string, tagOrder []string) (int, bool, error) {
+func parseASFExtContentDesc(body []byte, path string, tagOrder []string, actions ...string) (int, bool, error) {
 	if len(body) < 2 {
 		return 0, false, errMalformedASF
 	}
@@ -175,7 +175,7 @@ func parseASFExtContentDesc(body []byte, path string, tagOrder []string) (int, b
 		}
 	}
 
-	return r.pick(tagOrder)
+	return r.pick(tagOrder, actions...)
 }
 
 // asfHeaderObjectFixedSize is the fixed 30-byte ASF Header Object preamble

@@ -68,7 +68,7 @@ func extractOggPackets(data []byte, maxPackets int) ([][]byte, error) {
 //
 // Empty data is untagged; a missing comment packet, an unknown codec, a
 // broken page layout or a broken comment block is an error.
-func ratingFromOgg(data []byte, path string, tagOrder []string) (int, bool, error) {
+func ratingFromOgg(data []byte, path string, tagOrder []string, halfRatingAction ...string) (int, bool, error) {
 	if len(data) == 0 {
 		return 0, false, nil
 	}
@@ -100,7 +100,7 @@ func ratingFromOgg(data []byte, path string, tagOrder []string) (int, bool, erro
 	if err != nil {
 		return 0, false, err
 	}
-	return ratingFromVorbisComments(cmts, path, tagOrder)
+	return ratingFromVorbisComments(cmts, path, tagOrder, halfRatingAction...)
 }
 
 // Bounds for extractOggMetadata. They only guard against corrupt or hostile

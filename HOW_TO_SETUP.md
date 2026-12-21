@@ -96,6 +96,7 @@ Each library entry requires a numeric `libraryId`.
 | `dry_run` | `false` | When enabled, the plugin reads files and evaluates every song but does not call `setRating`. Use this first to verify behavior. |
 | `default_skip_already_rated` | `inherit` | Admin-level fallback for per-user `skip_already_rated`. If unset, the plugin defaults to true. |
 | `default_clear_rating_if_untagged` | `inherit` | Admin-level fallback for per-user `clear_rating_if_untagged`. If unset, the plugin defaults to false. |
+| `default_half_rating_action` | `skip` | Admin-level fallback for per-user `half_rating_action`: `skip`, `round_up`, or `round_down`. |
 
 ### Library settings
 
@@ -118,6 +119,11 @@ Additional options:
 - `clear_rating_if_untagged`
   - `yes`: a file without a rating (or with a rating of 0) is rated 0 stars, so the song's Navidrome rating is set to 0 too. Songs skipped by `skip_already_rated` are not read, so to clear ratings that already exist in Navidrome, set `skip_already_rated` to `no` as well. Files the plugin cannot read, and files rated with a half star or an out-of-range value, are never set to 0.
   - `no`: leave the Navidrome rating of files without a rating alone.
+  - `inherit`: use the admin default.
+- `half_rating_action`
+  - `skip`: leave a half-star rating unchanged in Navidrome.
+  - `round_up`: write the nearest whole star above the half-star value.
+  - `round_down`: write the nearest whole star below the half-star value.
   - `inherit`: use the admin default.
 
 - `ratingTagOrder`
@@ -147,7 +153,7 @@ Sources that do not exist in a container are simply skipped.
 - `WMP` and `iTunes` cover their respective POPM/ASF representations. `iTunes` means iTunes-style tags written by other tools. iTunes and Apple Music keep ratings in their library, not in the file, so a rating set in iTunes is never in the file.
 - `MusicBee` covers MusicBee's POPM frame, `RATING` (FLAC/Ogg/Opus), `RATE` (M4A) and `WM/SharedUserRating` (WMA).
 
-Half-star values are never synced: such a song keeps its Navidrome rating. A rating from a player that is not in the list is not read, so for that user the file has no rating. This lets each user mirror their own tagging workflow.
+The `half_rating_action` setting controls half-star values: skip leaves the Navidrome rating unchanged, round up writes the next whole star, and round down writes the previous whole star. Out-of-range values are never written or cleared. A rating from a player that is not in the list is not read, so for that user the file has no rating. This lets each user mirror their own tagging workflow.
 
 ## First run
 

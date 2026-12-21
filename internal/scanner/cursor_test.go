@@ -67,6 +67,7 @@ func TestPairFingerprint_ChangesWithPairSettings(t *testing.T) {
 		"tag order": func(u *UserConfig) { u.RatingTagOrder = []string{"MusicBee", "WMP"} },
 		"skip":      func(u *UserConfig) { u.SkipAlreadyRated = false },
 		"clear":     func(u *UserConfig) { u.ClearRatingIfUntagged = true },
+		"half":      func(u *UserConfig) { u.HalfRatingAction = "round_up" },
 	} {
 		u := base
 		change(&u)

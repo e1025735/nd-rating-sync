@@ -61,7 +61,7 @@ func processSong(u UserConfig, cfg PluginConfig, s subsonicSong, threshold time.
 	if logRead {
 		logging.Warn(fmt.Sprintf("nd-rating-sync: reading %q (song %q, id=%q) after an unexpected stop", file.path, s.Title, s.ID))
 	}
-	stars, result := extractStarsFromFile(file.path, s.Suffix, u.RatingTagOrder)
+	stars, result := extractStarsFromFile(file.path, s.Suffix, u.RatingTagOrder, u.HalfRatingAction)
 	switch result {
 	case FileUnreadable:
 		logging.Trace(fmt.Sprintf("nd-rating-sync: processSong stop, file unreadable song=%q", s.ID))
