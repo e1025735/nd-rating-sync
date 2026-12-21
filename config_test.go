@@ -16,7 +16,55 @@ func TestLoadConfig_Defaults(t *testing.T) {
 
 	assert.Equal(t, "0 * * * *", cfg.SyncSchedule)
 	assert.True(t, cfg.IncrementalSync, "IncrementalSync should default to true")
+	assert.Equal(t, "skip", cfg.DefaultHalfRatingAction)
 	assert.Empty(t, cfg.Libraries)
+}
+
+func TestLoadConfig_HalfRatingActions(t *testing.T) {
+	libs := []map[string]any{
+		{"libraryId": "lib1", "users": []map[string]any{
+			{"username": "alice", "half_rating_action": "inherit"},
+			{"username": "bob", "half_rating_action": "round_up"},
+			{"username": "carol", "half_rating_action": "round_down"},
+		}},
+	}
+	raw, _ := json.Marshal(libs)
+	cfg := loadConfigFrom(mapGetter(map[string]string{
+		"libraries":                  string(raw),
+		"default_half_rating_action": "round_up",
+	}))
+
+	users := cfg.Libraries[0].Users
+	assert.Equal(t, "round_up", users[0].HalfRatingAction)
+	assert.Equal(t, "round_up", users[1].HalfRatingAction)
+	assert.Equal(t, "round_down", users[2].HalfRatingAction)
+}
+
+func TestLoadConfig_HalfRatingActionsRejectUndeclaredValues(t *testing.T) {
+	for _, invalid := range []string{"up", "roundup", "ROUND_UP", " round_up "} {
+		cfg := loadConfigFrom(mapGetter(map[string]string{
+			"default_half_rating_action": invalid,
+			"half_rating_action":         "round_down",
+		}))
+		assert.Equal(t, "skip", cfg.DefaultHalfRatingAction, "admin value %q", invalid)
+	}
+
+	libs := []map[string]any{
+		{"libraryId": "lib1", "users": []map[string]any{
+			{"username": "alice", "half_rating_action": "up"},
+			{"username": "bob", "half_rating_action": "roundup"},
+			{"username": "carol", "half_rating_action": "ROUND_DOWN"},
+			{"username": "dave", "half_rating_action": " round_up "},
+		}},
+	}
+	raw, _ := json.Marshal(libs)
+	cfg := loadConfigFrom(mapGetter(map[string]string{
+		"libraries":                  string(raw),
+		"default_half_rating_action": "round_down",
+	}))
+	for i, user := range cfg.Libraries[0].Users {
+		assert.Equal(t, "round_down", user.HalfRatingAction, "user index %d", i)
+	}
 }
 
 func TestLoadConfig_IncrementalSync(t *testing.T) {

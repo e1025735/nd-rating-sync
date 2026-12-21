@@ -44,6 +44,14 @@ var popmWholeStarValues = map[byte]int{1: 1, 64: 2, 128: 3, 196: 4, 255: 5}
 // (1★=23, 5★=252) before it switched to the shared table above.
 var popmMediaMonkeyLegacyValues = map[byte]int{23: 1, 252: 5}
 
+var popmHalfStarValues = map[byte]int{
+	13:  1, // 0.5
+	54:  3, // 1.5
+	118: 5, // 2.5
+	186: 7, // 3.5
+	242: 9, // 4.5
+}
+
 // popmMusicBeeToStars decodes a POPM byte written by MusicBee ("MusicBee").
 func popmMusicBeeToStars(b byte) int {
 	return popmWholeStarValues[b]
@@ -58,12 +66,15 @@ func popmMediaMonkeyToStars(b byte) int {
 	return popmMediaMonkeyLegacyValues[b]
 }
 
+func popmHalfStars(b byte) (int, bool) {
+	units, ok := popmHalfStarValues[b]
+	return units, ok
+}
+
 /*
 fmpsToStars reads the FMPS_Rating float (0.0–1.0) and turns it into a 1–5 star value.
-Only whole stars (0.2, 0.4 … 1.0) are accepted: Navidrome has no half stars, so
-half-star values such as 0.1 or 0.9 are reported as unrated (ok=false, no
-error) instead of being rounded to a neighbouring star. An empty value or 0 is
-unrated too.
+Only whole stars (0.2, 0.4 … 1.0) are accepted here. r.fmps detects and
+handles half-star values first. An empty value or 0 is unrated too.
 
 A value that is not a number (the whole trimmed string must parse) or lies
 outside 0.0–1.0 — e.g. a tool that wrote stars ("4") or percent ("80") into
@@ -98,10 +109,31 @@ func fmpsToStars(s string) (int, bool, error) {
 	return stars, true, nil
 }
 
+// fmpsHalfStars recognises exact half-star FMPS values (0.1, 0.3, 0.5,
+// 0.7 and 0.9) and returns the rating in half-star units.
+func fmpsHalfStars(s string) (int, bool) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0, false
+	}
+	f, err := strconv.ParseFloat(s, 64)
+	if err != nil || math.IsNaN(f) || f < 0 || f > 1 || f == 0 {
+		return 0, false
+	}
+	scaledHalves := f * 10
+	nearest := math.Round(scaledHalves)
+	if math.Abs(scaledHalves-nearest) > fmpsWholeStarTolerance {
+		return 0, false
+	}
+	if int(nearest)%2 == 0 {
+		return 0, false
+	}
+	return int(nearest), true
+}
+
 // ErrNotWholeStar reports a file whose rating tag holds a value Navidrome
-// cannot show: a half star or a value outside the source's scale. The file
-// is rated, so its Navidrome rating must be left alone; it is neither
-// written nor cleared.
+// cannot show: an out-of-range value, or a half star when the configured
+// action is skip. The file is rated, so it is neither written nor cleared.
 var ErrNotWholeStar = errors.New("the rating tag holds a half star or an out-of-range value, which Navidrome cannot show")
 
 // ratings collects the rating every source holds in one file; pick then
@@ -114,10 +146,11 @@ type ratings struct {
 	found    map[string]int   // source → stars
 	invalid  map[string]error // source → error of a value that is present but invalid
 	unusable map[string]bool  // source → holds a half star or an out-of-range value
+	half     map[string]int   // source → rating in half-star units (1 = 0.5 star)
 }
 
 func newRatings(path string) *ratings {
-	return &ratings{path: path, found: map[string]int{}, invalid: map[string]error{}, unusable: map[string]bool{}}
+	return &ratings{path: path, found: map[string]int{}, invalid: map[string]error{}, unusable: map[string]bool{}, half: map[string]int{}}
 }
 
 // decoded records the result of a converter that reports 0 for anything
@@ -178,6 +211,12 @@ func (r *ratings) parsed(stars int, ok bool, err error, sources ...string) {
 // fmps records an FMPS_Rating value. FMPS reads it, and so does MediaMonkey
 // as the fallback behind its own field.
 func (r *ratings) fmps(value string) {
+	if units, ok := fmpsHalfStars(value); ok {
+		r.half["FMPS"] = units
+		r.half["MediaMonkey"] = units
+		logging.Trace(fmt.Sprintf("nd-rating-sync: FMPS_Rating holds a half star in %q", r.path))
+		return
+	}
 	stars, _, err := fmpsToStars(value)
 	if err != nil {
 		r.parsed(0, false, err, "FMPS", "MediaMonkey")
@@ -198,7 +237,16 @@ func (r *ratings) own(stars int, zero bool, source string) {
 	}
 	delete(r.found, source)
 	delete(r.invalid, source)
+	delete(r.half, source)
 	r.decoded(stars, zero, source)
+}
+
+func (r *ratings) ownHalf(units int, source string) {
+	delete(r.found, source)
+	delete(r.invalid, source)
+	delete(r.unusable, source)
+	r.half[source] = units
+	logging.Trace(fmt.Sprintf("nd-rating-sync: %s holds a half star in %q", source, r.path))
 }
 
 // has reports whether a rating was recorded for source.
@@ -208,8 +256,12 @@ func (r *ratings) has(source string) bool {
 }
 
 // pick returns the rating of the first source in tagOrder (see pickRating).
-func (r *ratings) pick(tagOrder []string) (int, bool, error) {
-	return pickRating(tagOrder, r.found, r.invalid, r.unusable)
+func (r *ratings) pick(tagOrder []string, halfRatingAction ...string) (int, bool, error) {
+	action := "skip"
+	if len(halfRatingAction) > 0 {
+		action = halfRatingAction[0]
+	}
+	return pickRatingWithAction(tagOrder, r.found, r.invalid, r.unusable, r.half, action)
 }
 
 // pickRating returns the rating of the first source in tagOrder that the
@@ -223,7 +275,12 @@ func (r *ratings) pick(tagOrder []string) (int, bool, error) {
 // result is ErrNotWholeStar, so the file is rated but not untagged and its
 // Navidrome rating is never cleared because of it.
 func pickRating(tagOrder []string, found map[string]int, invalid map[string]error, unusable map[string]bool) (int, bool, error) {
+	return pickRatingWithAction(tagOrder, found, invalid, unusable, nil, "skip")
+}
+
+func pickRatingWithAction(tagOrder []string, found map[string]int, invalid map[string]error, unusable map[string]bool, half map[string]int, action string) (int, bool, error) {
 	sawUnusable := false
+	sawHalfUnits := 0
 	for _, format := range tagOrder {
 		if stars, ok := found[format]; ok {
 			return stars, true, nil
@@ -231,8 +288,30 @@ func pickRating(tagOrder []string, found map[string]int, invalid map[string]erro
 		if err := invalid[format]; err != nil {
 			return 0, false, err
 		}
+		if half != nil {
+			if units, ok := half[format]; ok {
+				if sawHalfUnits == 0 {
+					sawHalfUnits = units
+				}
+				switch action {
+				case "round_up", "round_down":
+					// A later whole-star source still wins, matching existing
+					// priority behavior for unusable/half-star values.
+				default:
+					sawUnusable = true
+				}
+			}
+		}
 		if unusable[format] {
 			sawUnusable = true
+		}
+	}
+	if sawHalfUnits > 0 {
+		switch action {
+		case "round_up":
+			return (sawHalfUnits + 1) / 2, true, nil
+		case "round_down":
+			return sawHalfUnits / 2, true, nil
 		}
 	}
 	if sawUnusable {
@@ -357,6 +436,43 @@ func ratingMusicBeeToStars(s string) (int, bool) {
 	default:
 		return 0, false
 	}
+}
+
+// ratingMusicBeeHalfStars recognises MusicBee/MediaMonkey's half-star values
+// 10, 30, 50, 70 and 90 on their 0–100 scale.
+func ratingMusicBeeHalfStars(s string) (int, bool) {
+	n, err := strconv.Atoi(strings.TrimSpace(s))
+	if err != nil || n < 0 || n > 100 {
+		return 0, false
+	}
+	switch n {
+	case 10:
+		return 1, true
+	case 30:
+		return 3, true
+	case 50:
+		return 5, true
+	case 70:
+		return 7, true
+	case 90:
+		return 9, true
+	default:
+		return 0, false
+	}
+}
+
+// ratingIntHalfStars recognises a decimal half-star on foobar2000-style
+// plain-star fields, for example "3.5".
+func ratingIntHalfStars(s string) (int, bool) {
+	f, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
+	if err != nil || math.IsNaN(f) || f < 0.5 || f > 4.5 {
+		return 0, false
+	}
+	halfUnits := math.Round(f * 2)
+	if math.Abs(f*2-halfUnits) > 0.001 || int(halfUnits)%2 == 0 {
+		return 0, false
+	}
+	return int(halfUnits), true
 }
 
 /*

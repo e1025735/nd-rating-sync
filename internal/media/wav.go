@@ -13,7 +13,7 @@ import (
 // delegates to ratingFromID3v2. Both "id3 " and "ID3 " fourCCs are accepted
 // (different tag editors write different cases). A corrupt tag is an error,
 // so the file is unreadable rather than untagged.
-func ratingFromWAV(data []byte, path string, tagOrder []string) (int, bool, error) {
+func ratingFromWAV(data []byte, path string, tagOrder []string, halfRatingAction ...string) (int, bool, error) {
 	if len(data) < 12 || string(data[:4]) != "RIFF" || string(data[8:12]) != "WAVE" {
 		return 0, false, nil
 	}
@@ -29,7 +29,7 @@ func ratingFromWAV(data []byte, path string, tagOrder []string) (int, bool, erro
 		}
 		end := pos + int(chunkSize)
 		if fourCC == "id3 " {
-			return ratingFromID3v2(data[pos:end], path, tagOrder)
+			return ratingFromID3v2(data[pos:end], path, tagOrder, halfRatingAction...)
 		}
 		// RIFF chunks are padded to even byte boundaries.
 		if chunkSize%2 != 0 {

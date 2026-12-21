@@ -12,7 +12,7 @@ import (
 // header (always 28 bytes) stores the ID3v2 offset at bytes 20–27; an offset
 // of 0 means the file has no tag. A corrupt tag is an error, so the file is
 // unreadable rather than untagged.
-func ratingFromDSF(data []byte, path string, tagOrder []string) (int, bool, error) {
+func ratingFromDSF(data []byte, path string, tagOrder []string, halfRatingAction ...string) (int, bool, error) {
 	if len(data) < 28 || string(data[:4]) != "DSD " {
 		return 0, false, nil
 	}
@@ -20,7 +20,7 @@ func ratingFromDSF(data []byte, path string, tagOrder []string) (int, bool, erro
 	if id3Offset == 0 || id3Offset >= uint64(len(data)) {
 		return 0, false, nil
 	}
-	return ratingFromID3v2(data[id3Offset:], path, tagOrder)
+	return ratingFromID3v2(data[id3Offset:], path, tagOrder, halfRatingAction...)
 }
 
 // dsfHeaderSize is the fixed length of the DSD chunk header at the start of

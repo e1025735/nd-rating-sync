@@ -17,7 +17,7 @@ import (
 // Only TagAbsent may lead to a rating being cleared, so every doubt — the
 // file cannot be opened, its tag region cannot be read, or the tag is
 // corrupt or unsupported — is FileUnreadable.
-func extractStarsFromFile(path string, suffix string, tagOrder []string) (int, FileReadResult) {
+func extractStarsFromFile(path string, suffix string, tagOrder []string, halfRatingAction ...string) (int, FileReadResult) {
 	logging.Trace(fmt.Sprintf("nd-rating-sync: extractStarsFromFile start path=%q, suffix=%q", path, suffix))
 	ext := strings.ToLower(suffix)
 	if ext == "" {
@@ -36,7 +36,11 @@ func extractStarsFromFile(path string, suffix string, tagOrder []string) (int, F
 		return 0, FileUnreadable
 	}
 
-	stars, result := parseStars(path, ext, data, tagOrder)
+	action := ""
+	if len(halfRatingAction) > 0 {
+		action = halfRatingAction[0]
+	}
+	stars, result := parseStars(path, ext, data, tagOrder, action)
 	switch result {
 	case TagFound:
 		logging.Trace(fmt.Sprintf("nd-rating-sync: extractStarsFromFile done, rating found path=%q, suffix=%q", path, suffix))
@@ -77,7 +81,7 @@ func readAudioMetadata(path, ext string) ([]byte, bool) {
 // The media parsers are written to be panic-free on any input (they are
 // fuzzed). The recover below only protects native builds such as `go test`:
 // TinyGo cannot recover panics on WebAssembly.
-func parseStars(path, ext string, data []byte, tagOrder []string) (stars int, result FileReadResult) {
+func parseStars(path, ext string, data []byte, tagOrder []string, halfRatingAction ...string) (stars int, result FileReadResult) {
 	logging.Trace(fmt.Sprintf("nd-rating-sync: parseStars start path=%q, ext=%q", path, ext))
 	defer func() {
 		if r := recover(); r != nil {
@@ -86,7 +90,11 @@ func parseStars(path, ext string, data []byte, tagOrder []string) (stars int, re
 		}
 	}()
 
-	stars, found, err := media.ParseRating(ext, data, path, tagOrder)
+	action := ""
+	if len(halfRatingAction) > 0 {
+		action = halfRatingAction[0]
+	}
+	stars, found, err := media.ParseRating(ext, data, path, tagOrder, action)
 	switch {
 	case errors.Is(err, media.ErrNotWholeStar):
 		logging.Debug(fmt.Sprintf("nd-rating-sync: %q – the rating tag holds a half star or an out-of-range value", path))

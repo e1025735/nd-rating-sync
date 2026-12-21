@@ -50,6 +50,26 @@
           "description": "When true, the plugin executes the full scan pipeline (fetch songs, read files, parse tags, apply all skip logic) but does not call setRating. Every rating that would be written or cleared is logged with a [DRY RUN] prefix instead. The incremental-sync threshold is not updated, so the next real run will re-process the same files. Useful for verifying tag parsing before the first import. Default: false.",
           "default": false
         },
+        "default_half_rating_action": {
+          "type": "string",
+          "title": "Half-star ratings",
+          "description": "How half-star ratings in files should be handled. Skip leaves them unchanged in Navidrome, round up uses the next whole star, and round down uses the previous whole star. The default applies to users who choose Inherit.",
+          "oneOf": [
+            {
+              "const": "skip",
+              "title": "Skip (default)"
+            },
+            {
+              "const": "round_up",
+              "title": "Round up"
+            },
+            {
+              "const": "round_down",
+              "title": "Round down"
+            }
+          ],
+          "default": "skip"
+        },
         "default_skip_already_rated": {
           "type": "string",
           "title": "Default: skip already-rated songs",
@@ -167,6 +187,30 @@
                       ],
                       "default": "inherit"
                     },
+                    "half_rating_action": {
+                      "type": "string",
+                      "title": "Half-star ratings",
+                      "description": "Override how half-star ratings are handled for this user and library. Inherit uses the admin default; skip leaves the Navidrome rating unchanged.",
+                      "oneOf": [
+                        {
+                          "const": "inherit",
+                          "title": "Inherit from admin default"
+                        },
+                        {
+                          "const": "skip",
+                          "title": "Skip"
+                        },
+                        {
+                          "const": "round_up",
+                          "title": "Round up"
+                        },
+                        {
+                          "const": "round_down",
+                          "title": "Round down"
+                        }
+                      ],
+                      "default": "inherit"
+                    },
                     "ratingTagOrder": {
                       "type": "array",
                       "title": "Rating tag priority order",
@@ -234,6 +278,10 @@
         },
         {
           "type": "Control",
+          "scope": "#/properties/default_half_rating_action"
+        },
+        {
+          "type": "Control",
           "scope": "#/properties/default_skip_already_rated"
         },
         {
@@ -275,6 +323,10 @@
                         {
                           "type": "Control",
                           "scope": "#/properties/clear_rating_if_untagged"
+                        },
+                        {
+                          "type": "Control",
+                          "scope": "#/properties/half_rating_action"
                         },
                         {
                           "type": "Control",

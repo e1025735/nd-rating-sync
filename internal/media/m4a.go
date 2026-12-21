@@ -97,7 +97,7 @@ func metaChildren(meta []byte) ([]byte, error) {
 // it walked cleanly); an atom whose size does not fit its parent anywhere on
 // the way to the rating is an error, so the file is unreadable rather than
 // untagged.
-func ratingFromM4A(data []byte, path string, tagOrder []string) (int, bool, error) {
+func ratingFromM4A(data []byte, path string, tagOrder []string, halfRatingAction ...string) (int, bool, error) {
 	moov, err := findAtom(data, "moov")
 	if err != nil || moov == nil {
 		return 0, false, err
@@ -122,6 +122,7 @@ func ratingFromM4A(data []byte, path string, tagOrder []string) (int, bool, erro
 	r := newRatings(path)
 	// RATE is MediaMonkey's own atom; it is applied after the walk (see below).
 	rate, rateZero, hasRate := 0, true, false
+	mediaMonkeyHalfUnits := 0
 	var innerErr error
 
 	err = walkAtoms(ilst, func(typ string, body []byte) bool {
@@ -160,10 +161,20 @@ func ratingFromM4A(data []byte, path string, tagOrder []string) (int, bool, erro
 			r.parsed(stars, ok, err, "iTunes")
 		case nameUpper == "RATING":
 			// foobar2000 writes uppercase "RATING" with 1–5 integer scale.
+			if units, ok := ratingIntHalfStars(value); ok {
+				r.half["foobar2000"] = units
+				break
+			}
 			stars, _ := ratingIntToStars(value)
 			r.decoded(stars, isZeroValue(value), "foobar2000")
 		case nameUpper == "RATE":
 			// MusicBee and MediaMonkey write "RATE" in MP4 containers with a 0–100 scale.
+			if units, ok := ratingMusicBeeHalfStars(value); ok {
+				rate, rateZero, hasRate = 0, false, true
+				r.half["MusicBee"] = units
+				mediaMonkeyHalfUnits = units
+				break
+			}
 			rate, _ = ratingMusicBeeToStars(value)
 			rateZero, hasRate = isZeroValue(value), true
 			r.decoded(rate, rateZero, "MusicBee")
@@ -177,10 +188,15 @@ func ratingFromM4A(data []byte, path string, tagOrder []string) (int, bool, erro
 		return 0, false, fmt.Errorf("MP4 tag list: %w", err)
 	}
 	// Set after the walk, so RATE wins over an FMPS_Rating wherever it is.
-	if hasRate {
+	if hasRate && rateZero == false && rate == 0 {
+		// RATE half-star was recorded above; no second MediaMonkey own update.
+		if mediaMonkeyHalfUnits > 0 {
+			r.ownHalf(mediaMonkeyHalfUnits, "MediaMonkey")
+		}
+	} else if hasRate {
 		r.own(rate, rateZero, "MediaMonkey")
 	}
-	return r.pick(tagOrder)
+	return r.pick(tagOrder, halfRatingAction...)
 }
 
 // errMP4CutOff is a short read inside the atom structure.
